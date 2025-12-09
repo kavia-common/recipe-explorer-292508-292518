@@ -1,22 +1,43 @@
 import { Injectable } from '@angular/core';
-import { BehaviorSubject, combineLatest, map, of } from 'rxjs';
+import { BehaviorSubject, Observable, combineLatest, debounceTime, map, switchMap, shareReplay } from 'rxjs';
 import { Recipe, RecipeFilter } from '../models/recipe.model';
+import { ConfigService } from './config.service';
+import { ApiService } from './api.service';
 
 /**
- * Service providing mock recipe data and simple client-side filtering + state.
+ * Service providing recipe data:
+ * - Uses API when feature flag `useApi` is enabled.
+ * - Falls back to mock data with client-side filtering otherwise.
  */
 @Injectable({ providedIn: 'root' })
 export class MockDataService {
+  private readonly useApi: boolean;
+
   private readonly recipes$ = new BehaviorSubject<Recipe[]>(this.seed());
   private readonly filter$ = new BehaviorSubject<RecipeFilter>({});
 
-  /** Stream of filtered recipes based on active filter state. */
-  readonly filteredRecipes$ = combineLatest([this.recipes$, this.filter$]).pipe(
-    map(([recipes, filter]) => this.applyFilter(recipes, filter))
-  );
+  /** Stream of filtered recipes based on active filter state. Initialized in constructor after flags are available. */
+  readonly filteredRecipes$: Observable<Recipe[]>;
 
   /** Current filter state observable. */
   readonly filterState$ = this.filter$.asObservable();
+
+  constructor(private cfg: ConfigService, private api: ApiService) {
+    this.useApi = !!this.cfg.flags.useApi;
+
+    const apiFiltered$ = this.filter$.pipe(
+      debounceTime(300),
+      switchMap(f => this.api.listRecipes({ search: f.search, cuisine: f.cuisine, type: f.type })),
+      shareReplay({ refCount: true, bufferSize: 1 })
+    );
+
+    this.filteredRecipes$ = this.useApi
+      ? apiFiltered$
+      : combineLatest([this.recipes$, this.filter$]).pipe(
+          debounceTime(50),
+          map(([recipes, filter]) => this.applyFilter(recipes, filter))
+        );
+  }
 
   // PUBLIC_INTERFACE
   setFilter(patch: Partial<RecipeFilter>) {
@@ -30,27 +51,38 @@ export class MockDataService {
   }
 
   // PUBLIC_INTERFACE
-  getAll() {
+  getAll(): Observable<Recipe[]> {
     /** Return all recipes (unfiltered) as observable. */
+    if (this.useApi) {
+      return this.api.listRecipes({});
+    }
     return this.recipes$.asObservable();
   }
 
   // PUBLIC_INTERFACE
-  getById(id: string) {
+  getById(id: string): Observable<Recipe | undefined> {
     /** Return a single recipe by id as observable. */
+    if (this.useApi) {
+      return this.api.getRecipe(id);
+    }
     return this.recipes$.pipe(map(list => list.find(r => r.id === id)));
   }
 
   // PUBLIC_INTERFACE
-  getFacets() {
-    /** Compute available cuisine and type facets from current recipes. */
-    return this.recipes$.pipe(
-      map(list => {
-        const cuisines = Array.from(new Set(list.map(r => r.cuisine))).sort();
-        const types = Array.from(new Set(list.map(r => r.type || 'Unspecified'))).sort();
-        return { cuisines, types };
-      })
-    );
+  getFacets(): Observable<{ cuisines: string[]; types: string[] }> {
+    /** Compute available cuisine and type facets from current recipes or API set. */
+    if (this.useApi) {
+      return this.api.listRecipes({}).pipe(
+        map(list => this.computeFacets(list))
+      );
+    }
+    return this.recipes$.pipe(map(list => this.computeFacets(list)));
+  }
+
+  private computeFacets(list: Recipe[]) {
+    const cuisines = Array.from(new Set(list.map(r => r.cuisine))).sort();
+    const types = Array.from(new Set(list.map(r => r.type || 'Unspecified'))).sort();
+    return { cuisines, types };
   }
 
   private applyFilter(recipes: Recipe[], filter: RecipeFilter) {

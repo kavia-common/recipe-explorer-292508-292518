@@ -8,6 +8,17 @@
   --text:#111827;
   --muted:#6B7280;
   --ring:rgba(37,99,235,0.35);
+  --border: rgba(17,24,39,0.12);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg:#0b1220;
+    --surface:#0f172a;
+    --text:#e5e7eb;
+    --muted:#9CA3AF;
+    --border: rgba(255,255,255,0.14);
+  }
 }
 
 *{ margin:0; padding:0; box-sizing:border-box; }
@@ -31,6 +42,15 @@ button{ font-family: inherit; }
 .focusable:focus, button:focus, input:focus, select:focus {
   outline: none;
   box-shadow: 0 0 0 3px var(--ring);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 /* Utility */
