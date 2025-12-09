@@ -1,12 +1,38 @@
-/* Global styles for minimalistic design */
-* {
-  margin: 0;
-  padding: 0;
-  box-sizing: border-box;
+/* Global styles and theme: Ocean Professional */
+:root{
+  --primary:#2563EB;
+  --secondary:#F59E0B;
+  --error:#EF4444;
+  --bg:#f9fafb;
+  --surface:#ffffff;
+  --text:#111827;
+  --muted:#6B7280;
+  --ring:rgba(37,99,235,0.35);
 }
+
+*{ margin:0; padding:0; box-sizing:border-box; }
 
 html, body {
   height: 100%;
-  background-color: #ffffff;
+  background: var(--bg);
+  color: var(--text);
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
+
+a{ color: var(--primary); text-decoration: none; }
+a:hover{ text-decoration: underline; }
+
+button{ font-family: inherit; }
+
+.container { max-width: 1200px; margin: 0 auto; }
+
+.focusable:focus, button:focus, input:focus, select:focus {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--ring);
+}
+
+/* Utility */
+.shadow-surface { box-shadow: 0 8px 20px rgba(0,0,0,0.08); }
+.rounded { border-radius: 12px; }
